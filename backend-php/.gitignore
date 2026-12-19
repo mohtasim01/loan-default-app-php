@@ -1,0 +1,5 @@
+vendor/
+data/
+*.sqlite
+.phpunit.cache/
+.phpunit.result.cache

@@ -1,0 +1,151 @@
+\newcommand{\todo}[1]{\textbf{\textcolor{red}{[TODO: #1]}}}
+
+\title{Leakage-Aware, Cost-Sensitive and Explainable Loan Default Prediction: A Reproducible PHP/Angular/XGBoost System with CI/CD, Docker and AWS Deployment}
+
+\author{\IEEEauthorblockN{Muhammad Mohtasim Abbasi}
+\IEEEauthorblockA{Department of Creative Technology, Air University Islamabad, Pakistan\\
+Roll no.\ 232043, BSSE-7-A\\
+\texttt{github.com/mohtasim01/loan-default-app-php}}}
+
+\maketitle
+
+\begin{abstract}
+Published loan-default models often report very high accuracy on the public Kaggle Loan Default Dataset. We reproduce a recent baseline within $\pm0.03$ on every metric and then show, with a TreeSHAP audit, that its top feature is the name of the credit bureau, which is a data-collection artefact: 15{,}300 rows with bureau \textit{EQUI} or missing LTV/property value are 99.98\% defaults, and the one-line rule ``EQUI $\Rightarrow$ default'' alone reaches 87.0\% accuracy. After removing the artefact, XGBoost AUC drops from 0.898 to 0.810 and recall from 0.636 to 0.326. We then add a cost-sensitive decision threshold (FN:FP $=5{:}1$), which raises recall from 0.365 to 0.656 and lowers expected cost by 18.9\% without retraining, and per-prediction TreeSHAP explanations. Finally, we turn the research into a reproducible multi-technology system: an Angular front end, a PHP 8.3 REST backend that orchestrates a Flask/XGBoost inference microservice, Docker Compose, three GitHub Actions pipelines (two independent plus a combined end-to-end quality gate), Ansible configuration management, and deployment on AWS EC2.
+\end{abstract}
+
+\begin{IEEEkeywords}
+loan default prediction, data leakage, cost-sensitive learning, SHAP, DevOps, Docker, CI/CD, Ansible, AWS EC2, PHP
+\end{IEEEkeywords}
+
+\section{Introduction}
+Credit-risk models decide who receives a loan, so their reported performance must be trustworthy. Khoong et al.\ \cite{khoong2025} report up to 89.7\% accuracy for XGBoost on the Kaggle Loan Default Dataset \cite{kaggle}. We reproduced their five models within $\pm0.03$ on accuracy, precision, recall, F1 and AUC. An explanation of the reproduced model, however, showed that one non-borrower feature dominates it. This paper makes four contributions: (C1) a leakage audit and an honest benchmark, (C2) cost-sensitive thresholding, (C3) explainable predictions, and (C4) a reproducible, containerised, continuously delivered deployment with automated leakage guard-rail tests.
+
+\section{Related Work}
+Label leakage is a known cause of over-optimistic results in data mining \cite{kaufman2012} and in ML-based science generally \cite{kapoor2023}. Benchmarks of credit-scoring classifiers \cite{lessmann2015} show that gradient-boosted and ensemble methods are strong, which agrees with our ranking. TreeSHAP \cite{lundberg2020} provides exact, fast attributions for tree ensembles and is used here to expose the artefact and to explain each prediction.
+
+\section{Dataset and Baseline}
+The dataset has 148{,}670 rows and 34 columns (CC0 licence) \cite{kaggle}; the exact files and a data dictionary are in the \texttt{dataset/} folder of the repository. Following the baseline protocol, we clean the data (121{,}227 rows remain) and train Logistic Regression, KNN, Decision Tree, Random Forest and XGBoost. Table~\ref{tab:repro} summarises the reproduction of the strongest model.
+
+\begin{table}[t]
+\caption{Reproduction of the baseline (XGBoost).}
+\label{tab:repro}
+\centering
+\begin{tabular}{lccc}
+\toprule
+Metric & Ours & Paper & Diff.\\
+\midrule
+Accuracy & 0.8986 & 0.897 & +0.0016\\
+Precision & 0.935 & 0.92 & +0.015\\
+Recall & 0.6359 & 0.64 & $-$0.0041\\
+F1 & 0.757 & 0.76 & $-$0.003\\
+AUC & 0.898 & 0.89 & +0.008\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Method}
+\subsection{Leakage audit (C1)}
+All 36{,}639 defaulted loans have a missing \texttt{Interest\_rate\_spread}, so the baseline correctly drops that column. A second block is not removed: loans with credit bureau \textit{EQUI}, or missing LTV/property value, number 15{,}300 and are 99.98\% defaults, whereas every other loan defaults at 16.0\% regardless of bureau (CIB 15.8\%, CRIF 16.2\%, EXP 16.0\%). EQUI rows are 11.8\% of the baseline's cleaned data. A credit-bureau name cannot make default certain, so this is a collection artefact. We remove these rows and re-run all five models (Fig.~\ref{fig:bench}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/E3_honest_benchmark.png}
+\caption{Paper-protocol data (leaky) versus leakage-free data.}
+\label{fig:bench}
+\end{figure}
+
+\subsection{Cost-sensitive threshold (C2)}
+Missing a defaulter is worse than a false alarm, so we assume a cost of $5$ per false negative and $1$ per false positive. The decision threshold is tuned on validation data only, never on the test set. We compare the default threshold, class weighting, SMOTE, a tuned threshold, and weighting plus threshold over five seeds (Fig.~\ref{fig:cost}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/E4_cost_sensitive.png}
+\caption{Cost-sensitive strategies (mean over 5 seeds).}
+\label{fig:cost}
+\end{figure}
+
+\subsection{Explainability (C3)}
+Each prediction returns the top six TreeSHAP contributions, computed with XGBoost's built-in \texttt{pred\_contribs}. On the leaky model the top feature is \texttt{credit\_type} (mean $|$SHAP$|=1.50$); the leakage-aware model relies on LTV, income, debt-to-income ratio, application channel and loan amount (Fig.~\ref{fig:shap}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/E5_shap_importance.png}
+\caption{Mean $|$SHAP$|$ importance: leaky versus leakage-aware model.}
+\label{fig:shap}
+\end{figure}
+
+\section{Results}
+\begin{table}[t]
+\caption{Leakage-free benchmark (XGBoost, default threshold) and deployed model.}
+\label{tab:results}
+\centering
+\begin{tabular}{lcccc}
+\toprule
+Setting & AUC & Recall & Prec. & F1\\
+\midrule
+Paper data (leaky) & 0.898 & 0.636 & 0.935 & 0.757\\
+Leakage-free & 0.810 & 0.326 & 0.798 & 0.463\\
+Cost-tuned, $t\approx0.17$ & 0.820 & 0.656 & 0.416 & 0.508\\
+Deployed (v2, $t=0.17$) & 0.818 & 0.644 & 0.417 & 0.506\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Removing the artefact lowers XGBoost AUC from 0.898 to 0.810 and recall from 0.636 to 0.326, while the model ranking is unchanged. Cost-tuned thresholding raises recall from 0.365 to 0.656 (80\% more defaulters caught), cuts missed defaulters by 45.8\% and expected cost by 18.9\%. SMOTE gave no benefit for gradient-boosted trees. The deployed model (hold-out test: 1{,}520 missed defaulters, cost 11{,}446) is served together with a paper-style model for side-by-side comparison; changing only the bureau to EQUI moves the paper-style model from about 6\% to about 100\% default probability while the leakage-aware model stays at 6\%.
+
+\section{System Architecture, DevOps Pipeline \& Reproducibility}
+\subsection{Architecture}
+Fig.~\ref{fig:arch} shows the three tiers. The Angular 22 front end is served by nginx, which forwards \texttt{/api/*} to a PHP 8.3 backend (Composer, PHPUnit, PHPStan). The backend implements registration and login with bearer tokens (only SHA-256 token hashes are stored), input validation against a 25-field schema, CORS, a SQLite record store, and the endpoints \texttt{/predict}, \texttt{/predictions} and \texttt{/predictions/\{id\}}. Inference is delegated over the Docker network to the Flask/XGBoost microservice, which is not published to the host.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/architecture.png}
+\caption{Deployed architecture.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Containers}
+Each tier has its own Dockerfile and \texttt{.dockerignore}. Images carry semantic tags (\texttt{v1.0.0} and \texttt{latest}) and all configuration (service URLs, token lifetime, CORS origin, ports) is passed through an \texttt{.env} file; the repository ships only \texttt{.env.example}. A single \texttt{compose.yaml} defines the three services on a custom bridge network with health checks and start-up ordering, so \texttt{docker compose up -d --build} starts the whole platform.
+
+\subsection{CI/CD pipelines}
+Three GitHub Actions workflows enforce failure isolation. \texttt{backend-ci.yml} runs only on backend paths: \texttt{composer install}, \texttt{php -l}, PHPStan, PHPUnit (17 tests), an artefact build, and the ML service's 15 pytest tests. \texttt{frontend-ci.yml} runs only on frontend paths: \texttt{npm ci}, TypeScript compile check, unit tests and a production build. \texttt{integration-e2e.yml} starts every container with Docker Compose and runs 15 end-to-end assertions over real HTTP (registration, login, catalogue listing and details, research inference, validation errors, CORS preflight, logout); the deployment job depends on it, so one failed assertion blocks deployment.
+
+\subsection{AWS EC2 and Ansible}
+The stack runs on a single Ubuntu EC2 instance (Docker Engine and Compose plugin) behind a security group that allows only SSH (22), HTTP (80) and the API port (8000). An idempotent Ansible playbook (\texttt{install\_monitoring.yml}) reaches every running container through the \texttt{community.docker.docker} connection plugin and installs and verifies \texttt{htop}, \texttt{curl} and \texttt{net-tools} in one run; a second run reports no changes.
+
+\begin{table}[t]
+\caption{Deployment measurements.}
+\label{tab:deploy}
+\centering
+\begin{tabular}{ll}
+\toprule
+Item & Value\\
+\midrule
+EC2 instance type / region & \todo{e.g.\ t3.small, region}\\
+Cold \texttt{compose up} time & \todo{seconds}\\
+Backend-CI duration & \todo{from Actions}\\
+Frontend-CI duration & \todo{from Actions}\\
+Integration-E2E duration & \todo{from Actions}\\
+Median \texttt{/predict} latency & \todo{ms, measured on EC2}\\
+Ansible 1st / 2nd run (changed) & \todo{counts from output}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Reproducibility}
+Dataset, preprocessing and training scripts (\texttt{notebooks/}), models (portable XGBoost JSON plus a JSON model card, no pickles), pipelines, Ansible files and this manuscript are all in one repository. Guard-rail tests fail if the leakage returns: a leaky column used, the bureau used by the deployed model, or the bureau-only change no longer flipping the paper-style model.
+
+\section{Limitations}
+The 5:1 cost ratio is an assumption that a lender would set itself. Several anonymised codes (\texttt{p1--p4}, \texttt{l1/l2}, \texttt{type1--3}) have unknown meaning. After removing the artefact the true signal is moderate (AUC $\approx0.82$). The baseline's IQR outlier removal is applied before the split; we keep it for the reproduction only. The system is a research prototype, not a credit-decision tool.
+
+\section{Conclusion}
+A recent loan-default result was inflated by a data artefact. With leakage removed, cost-aware thresholding and explanations, and a reproducible PHP/Angular/Docker/CI/AWS/Ansible pipeline, the work is both more honest and easier to verify.
+
+\begin{thebibliography}{9}
+\bibitem{khoong2025} T. W. Khoong \textit{et al.}, ``Financial institutions loan default prediction using machine learning models,'' \textit{J.\ Wealth Manag.\ Financ.\ Plan.}, vol.~12, 2025.
+\bibitem{kaggle} Y.\ Yasser H., ``Loan default dataset,'' Kaggle, CC0. [Online]. Available: kaggle.com/datasets/yasserh/loan-default-dataset
+\bibitem{kaufman2012} S. Kaufman, S. Rosset, C. Perlich, and O. Stitelman, ``Leakage in data mining: Formulation, detection, and avoidance,'' \textit{ACM Trans.\ Knowl.\ Discov.\ Data}, vol.~6, no.~4, art.~15, 2012.
+\bibitem{kapoor2023} S. Kapoor and A. Narayanan, ``Leakage and the reproducibility crisis in machine-learning-based science,'' \textit{Patterns}, vol.~4, no.~9, 100804, 2023.
+\bibitem{lessmann2015} S. Lessmann, B. Baesens, H.-V. Seow, and L. C. Thomas, ``Benchmarking state-of-the-art classification algorithms for credit scoring: An update of research,'' \textit{Eur.\ J.\ Oper.\ Res.}, vol.~247, no.~1, pp.~124--136, 2015.
+\bibitem{lundberg2020} S. M. Lundberg \textit{et al.}, ``From local explanations to global understanding with explainable AI for trees,'' \textit{Nat.\ Mach.\ Intell.}, vol.~2, pp.~56--67, 2020.
+\end{thebibliography}

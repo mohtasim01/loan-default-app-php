@@ -1,0 +1,6 @@
+# Runtime + tests for the Flask API (used by CI). Light on purpose: no pandas / scikit-learn.
+flask>=3.0
+numpy>=1.26
+xgboost>=2.0
+requests>=2.31
+pytest>=8.0

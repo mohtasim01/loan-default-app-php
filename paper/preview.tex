@@ -1,0 +1,11 @@
+% Fallback preview build (plain article, two columns) used only when IEEEtran is unavailable.
+% NOT the journal format: recompile main.tex in Overleaf for the final PDF.
+\documentclass[10pt,twocolumn]{article}
+\usepackage[margin=0.75in]{geometry}
+\usepackage{graphicx,booktabs,xcolor,hyperref,amsmath,amssymb}
+\newcommand{\IEEEauthorblockN}[1]{#1}
+\newcommand{\IEEEauthorblockA}[1]{\\\small #1}
+\newenvironment{IEEEkeywords}{\par\noindent\textit{Index Terms---}}{\par}
+\begin{document}
+\input{body}
+\end{document}

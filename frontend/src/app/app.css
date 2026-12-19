@@ -1,0 +1,10 @@
+:host { display: block; background: #f4f6f9; min-height: 100vh;
+  font-family: system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; color: #1b2b3c; }
+.topbar { display: flex; align-items: center; gap: 18px; padding: 12px 24px; background: #12304f; color: #fff; }
+.topbar a { color: #cfe3ff; text-decoration: none; font-weight: 500; }
+.topbar a:hover { color: #fff; }
+.topbar .brand { color: #fff; font-weight: 700; font-size: 1.05rem; margin-right: 12px; }
+.spacer { flex: 1; }
+.who { color: #cfe3ff; }
+.topbar button { background: transparent; color: #fff; border: 1px solid #5d7fa3; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+.topbar button:hover { background: #1d4a78; }

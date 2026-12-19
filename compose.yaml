@@ -1,0 +1,68 @@
+# ---------------------------------------------------------------------------
+# Whole platform with ONE command:   docker compose up -d --build
+#   frontend (Angular + nginx)  --/api-->  backend (PHP 8.3 + Apache)  --HTTP-->  ml-service (Flask + XGBoost)
+# Config comes from .env (see .env.example). Open http://localhost:${FRONTEND_PORT:-8080}
+# ---------------------------------------------------------------------------
+name: loan-default-app
+
+services:
+  ml-service:
+    build:
+      context: ./ml-service
+      tags:
+        - loan-default-ml:latest
+    image: loan-default-ml:${APP_VERSION:-1.0.0}
+    container_name: loan-ml
+    networks: [loan-net]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped        # no host port: only the PHP backend may call it
+
+  backend:
+    build:
+      context: ./backend-php
+      tags:
+        - loan-default-backend:latest
+    image: loan-default-backend:${APP_VERSION:-1.0.0}
+    container_name: loan-backend
+    environment:
+      ML_SERVICE_URL: ${ML_SERVICE_URL:-http://ml-service:5000}
+      ML_TIMEOUT_SECONDS: ${ML_TIMEOUT_SECONDS:-10}
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+      TOKEN_TTL_HOURS: ${TOKEN_TTL_HOURS:-24}
+      DB_PATH: ${DB_PATH:-/var/www/html/data/app.sqlite}
+    ports:
+      - "${BACKEND_PORT:-8000}:80"
+    volumes:
+      - db-data:/var/www/html/data
+    networks: [loan-net]
+    depends_on:
+      ml-service:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      tags:
+        - loan-default-frontend:latest
+    image: loan-default-frontend:${APP_VERSION:-1.0.0}
+    container_name: loan-frontend
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    networks: [loan-net]
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  loan-net:
+    driver: bridge
+
+volumes:
+  db-data:
