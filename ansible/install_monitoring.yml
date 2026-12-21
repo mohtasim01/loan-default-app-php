@@ -28,14 +28,14 @@
         state: present
         update_cache: true
         cache_valid_time: 3600
-      when: ansible_os_family == 'Debian'
+      when: ansible_facts['os_family'] == 'Debian'
 
     - name: Install packages (Alpine images)
       community.general.apk:
         name: "{{ monitoring_packages }}"
         state: present
         update_cache: true
-      when: ansible_os_family == 'Alpine'
+      when: ansible_facts['os_family'] == 'Alpine'
 
     - name: Verify each tool runs
       ansible.builtin.command: "{{ item }}"
