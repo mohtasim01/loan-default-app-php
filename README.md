@@ -1,8 +1,8 @@
 # Loan Default Risk: End-to-End DevOps & Reproducible Research Capstone (PHP backend edition)
 
 **Author:** Muhammad Mohtasim Abbasi, BSSE-7-A, roll no. 232043, Air University Islamabad
-**Repository:** `<ADD YOUR GITHUB URL>` (suggested name `loan-default-app-php`)
-**Live URL (AWS EC2):** `<ADD http://EC2-PUBLIC-IP>`
+**Repository:** https://github.com/mohtasim01/loan-default-app-php
+**Live URL (AWS EC2):** http://13.210.201.185 (AWS EC2, region ap-southeast-2 Sydney)
 
 ## 1. Research contribution & dataset
 | Item | Details |
@@ -63,9 +63,23 @@ cd frontend && npm ci && npx ng serve --proxy-config proxy.conf.json            
 Green-check screenshots: _add the three screenshots here_ (`docs/screenshots/ci-backend.png`, `ci-frontend.png`, `ci-e2e.png`).
 
 ## 5. AWS EC2 & Ansible proof-of-work
-_Fill in with your own evidence:_ instance type/AMI/region, Security Group inbound rules (22, 80, 8000 only), live URL screenshot, `ansible-playbook` output (first run `changed>0`, second run `changed=0`).
+- **Instance:** Ubuntu 26.04 LTS, region `ap-southeast-2` (Sydney), 20 GiB gp3. Public IPv4 **13.210.201.185**.
+- **Security Group (least privilege):** 22 (SSH, my IP only), 80 (HTTP), 8000 (PHP API).
+- **Measured on the instance:** `/health` 5.3 ms; `/predict` median 16.8 ms (5 requests: 14.3 to 17.2 ms).
 
-EC2 setup (Ubuntu 24.04):
+| Evidence | Screenshot |
+|---|---|
+| Security Group inbound rules | ![sg](docs/screenshots/aws-01-security-group-inbound-rules.png) |
+| SSH into the EC2 instance | ![ssh](docs/screenshots/aws-02-ssh-login-ec2.png) |
+| `docker compose ps` on EC2 (3 services up) | ![ps](docs/screenshots/aws-03-docker-compose-ps.png) |
+| Live site on the public IP | ![live](docs/screenshots/aws-04-live-site-public-ip.png) |
+| Live research result: low risk | ![low](docs/screenshots/aws-05-prediction-low-risk.png) |
+| Live research result: high risk | ![high](docs/screenshots/aws-06-prediction-high-risk.png) |
+| Latency measurements | ![lat](docs/screenshots/aws-07-latency-metrics.png) |
+| Ansible run 1 (packages installed, `changed>0`) | ![a1](docs/screenshots/ansible-01-run-changed.png) |
+| Ansible run 2 (idempotent, `changed=0` on all 3 containers) | ![a2](docs/screenshots/ansible-02-run-idempotent.png) |
+
+EC2 setup (Ubuntu 24.04 / 26.04):
 ```bash
 sudo apt-get update && sudo apt-get install -y docker.io docker-compose-v2 git && sudo usermod -aG docker $USER   # re-login
 git clone <your repo> loan-default-app-php && cd loan-default-app-php

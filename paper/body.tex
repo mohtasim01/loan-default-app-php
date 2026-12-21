@@ -121,13 +121,13 @@ The stack runs on a single Ubuntu EC2 instance (Docker Engine and Compose plugin
 \toprule
 Item & Value\\
 \midrule
-EC2 instance type / region & \todo{e.g.\ t3.small, region}\\
+EC2 instance type / region & \todo{instance type}, ap-southeast-2\\
 Cold \texttt{compose up} time & \todo{seconds}\\
 Backend-CI duration & \todo{from Actions}\\
 Frontend-CI duration & \todo{from Actions}\\
 Integration-E2E duration & \todo{from Actions}\\
-Median \texttt{/predict} latency & \todo{ms, measured on EC2}\\
-Ansible 1st / 2nd run (changed) & \todo{counts from output}\\
+Median \texttt{/predict} latency & 16.8 ms (5 requests, on host)\\
+Ansible 1st / 2nd run (changed) & backend 2, frontend 2, ml 1 / 0, 0, 0\\
 \bottomrule
 \end{tabular}
 \end{table}
