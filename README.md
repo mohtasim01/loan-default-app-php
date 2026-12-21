@@ -60,7 +60,13 @@ cd frontend && npm ci && npx ng serve --proxy-config proxy.conf.json            
 | `.github/workflows/frontend-ci.yml` | `frontend/**` | npm ci, TypeScript check, unit tests, production build |
 | `.github/workflows/integration-e2e.yml` | every push/PR to main/develop | `docker compose up -d --build`, 15 E2E assertions; **deploy job `needs: e2e`** |
 
-Green-check screenshots: _add the three screenshots here_ (`docs/screenshots/ci-backend.png`, `ci-frontend.png`, `ci-e2e.png`).
+Green-check screenshots:
+
+![Integration E2E green runs](docs/screenshots/ci-integration-e2e.png)
+
+_Backend CI and Frontend CI screenshots: to be added (`docs/screenshots/ci-backend.png`, `ci-frontend.png`)._
+
+![Repository on main](docs/screenshots/github-repo-main.png)
 
 ## 5. AWS EC2 & Ansible proof-of-work
 - **Instance:** Ubuntu 26.04 LTS, region `ap-southeast-2` (Sydney), 20 GiB gp3. Public IPv4 **13.210.201.185**.
